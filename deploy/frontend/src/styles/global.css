@@ -1,0 +1,155 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: #f5f5f5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+  max-width: 480px;
+  margin: 0 auto;
+  background: #f5f5f5;
+  position: relative;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.05);
+}
+
+.page {
+  padding: 12px;
+  padding-bottom: 64px;
+}
+
+.page-header {
+  padding: 16px 12px 8px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1a1a1a;
+}
+
+.card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mobile-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.stat-item {
+  background: #fff;
+  border-radius: 12px;
+  padding: 16px 12px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+.stat-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: #1677ff;
+  line-height: 1.4;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: #999;
+  margin-top: 4px;
+}
+
+.action-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px 12px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  cursor: pointer;
+  transition: transform 0.15s;
+  border: none;
+  width: 100%;
+  font-size: 14px;
+  gap: 8px;
+}
+
+.action-btn:active {
+  transform: scale(0.97);
+}
+
+.action-btn .icon {
+  font-size: 28px;
+  color: #1677ff;
+}
+
+.action-btn .label {
+  color: #333;
+  font-weight: 500;
+}
+
+/* Ant Design overrides for mobile */
+.ant-card {
+  border-radius: 12px !important;
+}
+
+.ant-list-item {
+  padding: 12px 16px !important;
+}
+
+.ant-btn {
+  border-radius: 8px !important;
+}
+
+.ant-tag {
+  border-radius: 4px !important;
+}
+
+.ant-input,
+.ant-input-affix-wrapper,
+.ant-select-selector,
+.ant-picker {
+  border-radius: 8px !important;
+}
+
+.ant-upload-drag {
+  border-radius: 12px !important;
+}
+
+.ant-progress {
+  margin-top: 12px !important;
+}
+
+.ant-form-item {
+  margin-bottom: 14px !important;
+}
+
+.ant-spin {
+  display: flex !important;
+  justify-content: center !important;
+  padding: 60px 0 !important;
+}
