@@ -1,4 +1,4 @@
-import { Card, Button, Select, Input, Space } from 'antd'
+import { Card, Button, Select, Input, Space, Modal } from 'antd'
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 
 interface QuestionFormData {
@@ -40,7 +40,19 @@ export default function QuestionCardList({ questions, onChange, onRemove, onAdd 
               title={`题目 ${index + 1}`}
               extra={
                 questions.length > 1 && (
-                  <DeleteOutlined onClick={() => onRemove(index)} style={{ color: '#ff4d4f' }} />
+                  <DeleteOutlined
+                    onClick={() => {
+                      Modal.confirm({
+                        title: '确认删除',
+                        content: `确定删除「题目 ${index + 1}」吗？此操作不可撤销。`,
+                        okText: '删除',
+                        okButtonProps: { danger: true },
+                        cancelText: '取消',
+                        onOk: () => onRemove(index),
+                      })
+                    }}
+                    style={{ color: '#ff4d4f' }}
+                  />
                 )
               }
             >

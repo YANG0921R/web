@@ -158,6 +158,7 @@ export async function exportPdf(params?: {
   category?: string
   type?: string
   search?: string
+  question_ids?: string
 }): Promise<void> {
   const res = await api.get('/export/pdf', {
     responseType: 'blob',

@@ -208,6 +208,16 @@ export default function CollectPage() {
           detectedTables={detectedTables}
           onSave={handleSaveAll}
           saving={saving}
+          onValuesChange={(_, allValues) => {
+            setEditingQuestions([{
+              type: allValues.type || 'single',
+              category: allValues.category || '未分类',
+              stem: allValues.stem || '',
+              options: allValues.options || [],
+              answer: allValues.answer || '',
+              explanation: allValues.explanation || '',
+            }])
+          }}
         />
       )}
     </div>

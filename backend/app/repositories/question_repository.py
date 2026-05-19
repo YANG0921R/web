@@ -13,11 +13,14 @@ class QuestionRepository:
         category: Optional[str] = None,
         question_type: Optional[str] = None,
         search: Optional[str] = None,
+        question_ids: Optional[List[int]] = None,
         skip: int = 0,
         limit: int = 100,
     ) -> Tuple[List[QuestionORM], int]:
         query = self.db.query(QuestionORM)
-        if category and category != 'all':
+        if question_ids:
+            query = query.filter(QuestionORM.id.in_(question_ids))
+        elif category and category != 'all':
             query = query.filter(QuestionORM.category == category)
         if question_type and question_type != 'all':
             query = query.filter(QuestionORM.type == question_type)

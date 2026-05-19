@@ -6,13 +6,14 @@ interface QuestionFormProps {
   detectedTables: string[][][]
   onSave: () => void
   saving: boolean
+  onValuesChange?: (changedValues: any, allValues: any) => void
 }
 
-export default function QuestionForm({ form, detectedTables, onSave, saving }: QuestionFormProps) {
+export default function QuestionForm({ form, detectedTables, onSave, saving, onValuesChange }: QuestionFormProps) {
   return (
     <div className="mobile-card">
       <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 12 }}>题目信息编辑</div>
-      <Form form={form} layout="vertical" size="middle">
+      <Form form={form} layout="vertical" size="middle" onValuesChange={onValuesChange}>
         <div style={{ display: 'flex', gap: 8 }}>
           <Form.Item name="type" label="题型" initialValue="single" style={{ flex: 1 }}>
             <Select>

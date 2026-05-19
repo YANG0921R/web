@@ -1,6 +1,7 @@
-import { useState, useCallback, useEffect } from 'react'
-import { Modal, Slider, Button } from 'antd'
-import Cropper, { Area } from 'react-easy-crop'
+import { useState, useCallback, useRef, useEffect } from 'react'
+import { Modal, Button } from 'antd'
+import ReactCrop, { Crop, PixelCrop, makeAspectCrop, centerCrop, convertToPixelCrop } from 'react-image-crop'
+import 'react-image-crop/dist/ReactCrop.css'
 
 interface ImageCropperProps {
   imageUrl: string
@@ -10,69 +11,67 @@ interface ImageCropperProps {
   onSkipCrop: () => void
 }
 
-interface AspectRatioOption {
-  label: string
-  value: number | undefined
-}
-
-const aspectRatios: AspectRatioOption[] = [
+const ASPECT_RATIOS: { label: string; value: number | undefined }[] = [
   { label: '自由', value: undefined },
-  { label: '1:1', value: 1 / 1 },
+  { label: '1:1', value: 1 },
   { label: '3:4', value: 3 / 4 },
   { label: '4:3', value: 4 / 3 },
   { label: '16:9', value: 16 / 9 },
 ]
 
 export default function ImageCropper({ imageUrl, open, onCancel, onCropComplete, onSkipCrop }: ImageCropperProps) {
-  const [crop, setCrop] = useState({ x: 0, y: 0 })
-  const [zoom, setZoom] = useState(1)
+  const [crop, setCrop] = useState<Crop>()
   const [aspectIndex, setAspectIndex] = useState(0)
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null)
-  const [naturalAspect, setNaturalAspect] = useState(4 / 3)
+  const [completedCrop, setCompletedCrop] = useState<PixelCrop | null>(null)
+  const imgRef = useRef<HTMLImageElement>(null)
+  const [imgSize, setImgSize] = useState({ width: 0, height: 0 })
+
+  const aspect = ASPECT_RATIOS[aspectIndex].value
 
   useEffect(() => {
-    if (open && imageUrl) {
-      const img = new Image()
-      img.onload = () => {
-        setNaturalAspect(img.naturalWidth / img.naturalHeight)
-      }
-      img.src = imageUrl
+    if (imgSize.width > 0 && imgSize.height > 0 && !crop) {
+      const initialCrop = makeAspectCrop(
+        { unit: '%', width: 80 },
+        aspect ?? imgSize.width / imgSize.height,
+        imgSize.width,
+        imgSize.height,
+      )
+      const centered = centerCrop(initialCrop, imgSize.width, imgSize.height)
+      setCrop(centered)
+      const pixelCrop = convertToPixelCrop(centered, imgSize.width, imgSize.height)
+      setCompletedCrop(pixelCrop)
     }
-  }, [open, imageUrl])
+  }, [imgSize])
 
-  const aspect = aspectRatios[aspectIndex].value ?? naturalAspect
-
-  const onCropChange = useCallback((location: { x: number; y: number }) => {
-    setCrop(location)
-  }, [])
-
-  const onZoomChange = useCallback((zoom: number) => {
-    setZoom(zoom)
-  }, [])
-
-  const onCropAreaComplete = useCallback((_: Area, croppedAreaPixels: Area) => {
-    setCroppedAreaPixels(croppedAreaPixels)
+  const onImageLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
+    const { width, height } = e.currentTarget
+    if (width > 0 && height > 0) {
+      setImgSize({ width, height })
+    }
   }, [])
 
   const handleCrop = useCallback(async () => {
-    if (!croppedAreaPixels) return
+    if (!completedCrop || !imgRef.current) return
 
-    const image = new Image()
-    image.crossOrigin = 'anonymous'
-    image.src = imageUrl
-    await new Promise((resolve) => { image.onload = resolve })
-
+    const image = imgRef.current
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')!
-    canvas.width = croppedAreaPixels.width
-    canvas.height = croppedAreaPixels.height
+
+    const scaleX = image.naturalWidth / image.width
+    const scaleY = image.naturalHeight / image.height
+
+    canvas.width = completedCrop.width * scaleX
+    canvas.height = completedCrop.height * scaleY
 
     ctx.drawImage(
       image,
-      croppedAreaPixels.x, croppedAreaPixels.y,
-      croppedAreaPixels.width, croppedAreaPixels.height,
+      completedCrop.x * scaleX,
+      completedCrop.y * scaleY,
+      completedCrop.width * scaleX,
+      completedCrop.height * scaleY,
       0, 0,
-      croppedAreaPixels.width, croppedAreaPixels.height,
+      completedCrop.width * scaleX,
+      completedCrop.height * scaleY,
     )
 
     canvas.toBlob(
@@ -82,7 +81,7 @@ export default function ImageCropper({ imageUrl, open, onCancel, onCropComplete,
       'image/jpeg',
       0.9,
     )
-  }, [croppedAreaPixels, onCropComplete, imageUrl])
+  }, [completedCrop, onCropComplete])
 
   return (
     <Modal
@@ -95,27 +94,45 @@ export default function ImageCropper({ imageUrl, open, onCancel, onCropComplete,
         <div style={{ display: 'flex', gap: 8 }}>
           <Button onClick={onCancel} style={{ flex: 1 }}>取消</Button>
           <Button onClick={onSkipCrop} style={{ flex: 1 }}>不裁剪</Button>
-          <Button type="primary" onClick={handleCrop} style={{ flex: 1 }} disabled={!croppedAreaPixels}>
+          <Button type="primary" onClick={handleCrop} style={{ flex: 1 }} disabled={!completedCrop}>
             裁剪
           </Button>
         </div>
       }
       destroyOnClose
     >
-      <div style={{ position: 'relative', width: '100%', height: 400, background: '#f0f0f0', borderRadius: 8, overflow: 'hidden' }}>
-        <Cropper
-          image={imageUrl}
+      <div
+        style={{
+          position: 'relative',
+          width: '100%',
+          height: 400,
+          background: '#f0f0f0',
+          borderRadius: 8,
+          overflow: 'hidden',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <ReactCrop
           crop={crop}
-          zoom={zoom}
+          onChange={(c) => setCrop(c)}
+          onComplete={(c) => setCompletedCrop(c)}
           aspect={aspect}
-          onCropChange={onCropChange}
-          onZoomChange={onZoomChange}
-          onCropComplete={onCropAreaComplete}
-        />
+          minWidth={10}
+          minHeight={10}
+        >
+          <img
+            ref={imgRef}
+            src={imageUrl}
+            onLoad={onImageLoad}
+            style={{ maxWidth: '100%', maxHeight: 400 }}
+          />
+        </ReactCrop>
       </div>
       <div style={{ padding: '12px 0 0' }}>
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginBottom: 12 }}>
-          {aspectRatios.map((item, idx) => (
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 6 }}>
+          {ASPECT_RATIOS.map((item, idx) => (
             <Button
               key={item.label}
               size="small"
@@ -127,16 +144,8 @@ export default function ImageCropper({ imageUrl, open, onCancel, onCropComplete,
             </Button>
           ))}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ fontSize: 12, color: '#999' }}>缩放</span>
-          <Slider
-            min={1}
-            max={3}
-            step={0.1}
-            value={zoom}
-            onChange={onZoomChange}
-            style={{ flex: 1 }}
-          />
+        <div style={{ marginTop: 8, textAlign: 'center', fontSize: 12, color: '#999' }}>
+          拖动边角自由调整选区范围
         </div>
       </div>
     </Modal>

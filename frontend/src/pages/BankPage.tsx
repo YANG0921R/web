@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Input, Select, Button, Tag, Empty, App, Modal, Form } from 'antd'
-import { SearchOutlined, DownloadOutlined, LeftOutlined, RightOutlined, EditOutlined } from '@ant-design/icons'
+import { Input, Select, Button, Tag, Empty, App, Modal, Form, Checkbox, Dropdown } from 'antd'
+import { SearchOutlined, DownloadOutlined, LeftOutlined, RightOutlined, EditOutlined, CheckSquareOutlined } from '@ant-design/icons'
 import * as api from '../services/api'
-import type { Question } from '../types'
+import type { Question, Category } from '../types'
 
 const typeLabels: Record<string, string> = { single: '单选', multiple: '多选', judge: '判断', fill: '填空', essay: '简答' }
 
@@ -21,6 +21,11 @@ export default function BankPage() {
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null)
   const [saving, setSaving] = useState(false)
   const [editForm] = Form.useForm()
+
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
+  const [exportCategoryOpen, setExportCategoryOpen] = useState(false)
+  const [exportCategory, setExportCategory] = useState('')
+  const [categories, setCategories] = useState<Category[]>([])
 
   const load = () => {
     setLoading(true)
@@ -43,10 +48,15 @@ export default function BankPage() {
     }
   }, [search])
 
+  useEffect(() => {
+    api.getCategories().then(res => setCategories(res.items)).catch(() => {})
+  }, [])
+
   const handleDelete = async (id: number) => {
     try {
       await api.deleteQuestion(id)
       message.success('删除成功')
+      setSelectedIds(prev => { const n = new Set(prev); n.delete(id); return n })
       load()
     } catch (err: any) {
       message.error(err.message || '删除失败')
@@ -105,10 +115,48 @@ export default function BankPage() {
     }
   }
 
+  const toggleSelect = (id: number) => {
+    setSelectedIds(prev => {
+      const n = new Set(prev)
+      if (n.has(id)) n.delete(id); else n.add(id)
+      return n
+    })
+  }
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === questions.length) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(questions.map(q => q.id)))
+    }
+  }
+
+  const handleExportByCategory = () => {
+    setExportCategory('')
+    setExportCategoryOpen(true)
+  }
+
+  const confirmExportByCategory = () => {
+    if (!exportCategory) {
+      message.warning('请选择一个分类')
+      return
+    }
+    setExportCategoryOpen(false)
+    api.exportPdf({ category: exportCategory }).catch((e) => message.error(e.message))
+  }
+
+  const handleExportSelected = () => {
+    if (selectedIds.size === 0) return
+    const ids = [...selectedIds].join(',')
+    api.exportPdf({ question_ids: ids }).catch((e) => message.error(e.message))
+  }
+
+  const allSelected = questions.length > 0 && selectedIds.size === questions.length
+
   const totalPages = Math.ceil(total / pageSize)
 
   return (
-    <div style={{ padding: 12, paddingBottom: 64 }}>
+    <div style={{ padding: 12, paddingBottom: 80 }}>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
         <Input.Search
           placeholder="搜索题干"
@@ -119,13 +167,33 @@ export default function BankPage() {
           style={{ flex: 1 }}
           enterButton
         />
-        <Button icon={<DownloadOutlined />} onClick={() => api.exportPdf({
-          category: categoryFilter || undefined,
-          type: typeFilter || undefined,
-          search: search || undefined,
-        }).catch((e) => message.error(e.message))}>
-          导出
-        </Button>
+        <Dropdown
+          menu={{
+            items: [
+              {
+                key: 'filter',
+                icon: <DownloadOutlined />,
+                label: '按当前筛选导出',
+                onClick: () => api.exportPdf({
+                  category: categoryFilter || undefined,
+                  type: typeFilter || undefined,
+                  search: search || undefined,
+                }).catch((e) => message.error(e.message)),
+              },
+              {
+                key: 'category',
+                icon: <DownloadOutlined />,
+                label: '按分类导出...',
+                onClick: handleExportByCategory,
+              },
+            ],
+          }}
+          trigger={['click']}
+        >
+          <Button icon={<DownloadOutlined />}>
+            导出
+          </Button>
+        </Dropdown>
       </div>
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
@@ -153,6 +221,24 @@ export default function BankPage() {
         </Select>
       </div>
 
+      {!loading && questions.length > 0 && (
+        <div
+          onClick={toggleSelectAll}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8,
+            padding: '6px 4px', cursor: 'pointer', fontSize: 13, color: '#1677ff',
+          }}
+        >
+          <Checkbox checked={allSelected} />
+          <span>{allSelected ? '取消全选' : '全选本页'}</span>
+          {selectedIds.size > 0 && (
+            <span style={{ color: '#999', marginLeft: 8 }}>
+              已选 {selectedIds.size} 题
+            </span>
+          )}
+        </div>
+      )}
+
       {loading ? (
         <div style={{ textAlign: 'center', paddingTop: 40, color: '#999' }}>加载中...</div>
       ) : questions.length === 0 ? (
@@ -160,8 +246,18 @@ export default function BankPage() {
       ) : (
         <div className="card-list">
           {questions.map((item) => (
-            <div key={item.id} className="mobile-card">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+            <div key={item.id} className="mobile-card" style={{ position: 'relative' }}>
+              <div
+                onClick={() => toggleSelect(item.id)}
+                style={{
+                  position: 'absolute', left: 10, top: 12, zIndex: 1,
+                  cursor: 'pointer',
+                }}
+              >
+                <Checkbox checked={selectedIds.has(item.id)} />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, paddingLeft: 28 }}>
                 <span style={{
                   display: 'inline-block', padding: '2px 6px', borderRadius: 4,
                   background: '#e6f4ff', color: '#1677ff', fontSize: 11,
@@ -194,7 +290,7 @@ export default function BankPage() {
 
               <div style={{
                 fontSize: 14, whiteSpace: 'pre-wrap', lineHeight: 1.5,
-                color: '#1a1a1a', marginBottom: 10,
+                color: '#1a1a1a', marginBottom: 10, paddingLeft: 28,
               }}>
                 <span style={{ fontWeight: 500 }}>Q: </span>
                 {item.stem}
@@ -202,7 +298,7 @@ export default function BankPage() {
 
               <div style={{
                 fontSize: 12, color: '#52c41a', marginBottom: 10,
-                background: '#f6ffed', padding: '6px 10px', borderRadius: 6,
+                background: '#f6ffed', padding: '6px 10px', borderRadius: 6, marginLeft: 28,
               }}>
                 答案: {item.answer}
               </div>
@@ -210,13 +306,13 @@ export default function BankPage() {
               {item.explanation && (
                 <div style={{
                   fontSize: 12, color: '#d48806', marginBottom: 10,
-                  background: '#fff7e6', padding: '6px 10px', borderRadius: 6,
+                  background: '#fff7e6', padding: '6px 10px', borderRadius: 6, marginLeft: 28,
                 }}>
                   解析: {item.explanation}
                 </div>
               )}
 
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, paddingLeft: 28 }}>
                 <Button
                   size="small"
                   icon={<EditOutlined />}
@@ -236,7 +332,14 @@ export default function BankPage() {
                   size="small"
                   danger
                   onClick={() => {
-                    if (window.confirm('确定删除这道题吗？')) handleDelete(item.id)
+                    Modal.confirm({
+                      title: '确认删除',
+                      content: '确定删除这道题吗？此操作不可撤销。',
+                      okText: '删除',
+                      okButtonProps: { danger: true },
+                      cancelText: '取消',
+                      onOk: () => handleDelete(item.id),
+                    })
                   }}
                   style={{ flex: 0.6, borderRadius: 6, fontSize: 12 }}
                 >
@@ -270,6 +373,36 @@ export default function BankPage() {
             onClick={() => setPage(page + 1)}
           >
             <RightOutlined /> 下一页
+          </Button>
+        </div>
+      )}
+
+      {selectedIds.size > 0 && (
+        <div style={{
+          position: 'fixed', bottom: 56, left: 12, right: 12, zIndex: 100,
+          background: '#1677ff', borderRadius: 10, padding: '8px 12px',
+          display: 'flex', alignItems: 'center', gap: 8, boxShadow: '0 4px 16px rgba(22,119,255,0.3)',
+        }}>
+          <span style={{ color: '#fff', fontSize: 13, flex: 1 }}>
+            已选择 {selectedIds.size} 道题目
+          </span>
+          <Button
+            size="small"
+            ghost
+            onClick={() => setSelectedIds(new Set())}
+            style={{ color: '#fff', borderColor: 'rgba(255,255,255,0.5)' }}
+          >
+            取消
+          </Button>
+          <Button
+            size="small"
+            type="primary"
+            ghost
+            icon={<DownloadOutlined />}
+            onClick={handleExportSelected}
+            style={{ color: '#fff', borderColor: '#fff' }}
+          >
+            导出选中
           </Button>
         </div>
       )}
@@ -310,6 +443,29 @@ export default function BankPage() {
             <Input.TextArea rows={3} placeholder="题目解析（可选）" />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title="按分类导出"
+        open={exportCategoryOpen}
+        onOk={confirmExportByCategory}
+        onCancel={() => setExportCategoryOpen(false)}
+        okText="导出"
+        cancelText="取消"
+      >
+        <div style={{ padding: '12px 0' }}>
+          <div style={{ fontSize: 13, color: '#666', marginBottom: 8 }}>选择要导出的分类：</div>
+          <Select
+            placeholder="请选择分类"
+            value={exportCategory || undefined}
+            onChange={(v) => setExportCategory(v)}
+            style={{ width: '100%' }}
+          >
+            {categories.map((c) => (
+              <Select.Option key={c.name} value={c.name}>{c.name}</Select.Option>
+            ))}
+          </Select>
+        </div>
       </Modal>
     </div>
   )

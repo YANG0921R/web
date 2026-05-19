@@ -182,6 +182,7 @@ def export_pdf(
     category: Optional[str] = Query(None),
     question_type: Optional[str] = Query(None, alias='type'),
     search: Optional[str] = Query(None),
+    question_ids: Optional[str] = Query(None),
     service: QuestionService = Depends(get_question_service),
 ):
     from reportlab.lib.pagesizes import A4
@@ -216,7 +217,19 @@ def export_pdf(
             except Exception:
                 continue
 
-    result = service.get_questions(page=1, page_size=5000, category=category, question_type=question_type, search=search)
+    ids_list: Optional[List[int]] = None
+    if question_ids:
+        try:
+            ids_list = [int(x) for x in question_ids.split(',') if x.strip()]
+        except ValueError:
+            pass
+
+    result = service.get_questions(
+        page=1, page_size=5000,
+        category=None if ids_list else category,
+        question_type=question_type, search=search,
+        question_ids=ids_list,
+    )
     questions = result['items']
 
     if not questions:

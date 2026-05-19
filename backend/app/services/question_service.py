@@ -61,10 +61,11 @@ class QuestionService:
 
     def get_questions(
         self, category: Optional[str] = None, question_type: Optional[str] = None,
-        search: Optional[str] = None, page: int = 1, page_size: int = 100
+        search: Optional[str] = None, question_ids: Optional[List[int]] = None,
+        page: int = 1, page_size: int = 100
     ) -> dict:
         skip = (page - 1) * page_size
-        items, total = self.repo.get_all(category=category, question_type=question_type, search=search, skip=skip, limit=page_size)
+        items, total = self.repo.get_all(category=category, question_type=question_type, search=search, question_ids=question_ids, skip=skip, limit=page_size)
         return {'items': items, 'total': total, 'page': page, 'page_size': page_size}
 
     def get_question(self, question_id: int):
